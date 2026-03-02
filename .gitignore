@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+
+# Data
+data/raw/*
+data/processed/*
+artifacts/*
+
+# OS
+.DS_Store
+Thumbs.db
