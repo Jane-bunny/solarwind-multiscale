@@ -1,6 +1,6 @@
+import h5py
 from pathlib import Path
 import numpy as np
-import h5py
 from datetime import datetime
 
 def struct_array_to_datetime(struct_array: np.ndarray) -> np.ndarray:
