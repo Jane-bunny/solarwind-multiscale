@@ -36,10 +36,9 @@ def struct_array_to_datetime(struct_array: np.ndarray) -> np.ndarray:
     ]
     return np.array(dt_list, dtype="datetime64[us]")
 
-
 def inspect_h5(h5_path: str | Path) -> None:
     """
-    Quick inspection: prints keys and a few shapes + time ranges.
+    Quick inspection: prints keys, shapes, dtypes, time ranges, and simple alignment diagnostics.
     """
     h5_path = Path(h5_path)
     if not h5_path.exists():
@@ -48,24 +47,45 @@ def inspect_h5(h5_path: str | Path) -> None:
     with h5py.File(h5_path, "r") as hdf:
         print("Top-level groups:", list(hdf.keys()))
 
-        # VDF epochs
-        vdf_epochs_struct = hdf["vdf/filtered_epochs"][:]
-        vdf_epochs = struct_array_to_datetime(vdf_epochs_struct)
+        # Epochs
+        vdf_epochs = struct_array_to_datetime(hdf["vdf/filtered_epochs"][:])
+        gm_epochs = struct_array_to_datetime(hdf["ground_moments/epochs"][:])
+        mag_epochs = struct_array_to_datetime(hdf["magnetic/epochs"][:])
+        ef_epochs = struct_array_to_datetime(hdf["energy_flux/epochs"][:])
+
         print("VDF epochs:", vdf_epochs.min(), "→", vdf_epochs.max(), "n=", vdf_epochs.size)
-
-        # Ground moments epochs
-        gm_epochs_struct = hdf["ground_moments/epochs"][:]
-        gm_epochs = struct_array_to_datetime(gm_epochs_struct)
+        print("Energy flux epochs:", ef_epochs.min(), "→", ef_epochs.max(), "n=", ef_epochs.size)
         print("Ground moments epochs:", gm_epochs.min(), "→", gm_epochs.max(), "n=", gm_epochs.size)
+        print("Magnetic epochs:", mag_epochs.min(), "→", mag_epochs.max(), "n=", mag_epochs.size)
 
-        # A couple shapes
+        # Shapes
         vdf = hdf["vdf/vdf"]
+        eflux = hdf["energy_flux/eflux"]
         v_rtn = hdf["ground_moments/v_rtn"]
         B_RTN = hdf["magnetic/B_RTN"]
 
         print("vdf shape:", vdf.shape, "dtype:", vdf.dtype)
+        print("eflux shape:", eflux.shape, "dtype:", eflux.dtype)
         print("v_rtn shape:", v_rtn.shape, "dtype:", v_rtn.dtype)
         print("B_RTN shape:", B_RTN.shape, "dtype:", B_RTN.dtype)
+
+        # Alignment diagnostics (relative to VDF)
+        same_len = (len(vdf_epochs) == len(ef_epochs) == len(gm_epochs) == len(mag_epochs))
+        print("Same length across groups:", same_len)
+
+        # Convert datetime64[us] to int microseconds
+        v_us = vdf_epochs.astype("datetime64[us]").astype("int64")
+        ef_us = ef_epochs.astype("datetime64[us]").astype("int64")
+        gm_us = gm_epochs.astype("datetime64[us]").astype("int64")
+        mag_us = mag_epochs.astype("datetime64[us]").astype("int64")
+
+        def ms_stats(delta_us: np.ndarray) -> str:
+            d = delta_us / 1000.0
+            return f"min={d.min():.3f} ms, max={d.max():.3f} ms, mean={d.mean():.3f} ms"
+
+        print("EnergyFlux - VDF:", ms_stats(ef_us - v_us))
+        print("GroundMoments - VDF:", ms_stats(gm_us - v_us))
+        print("Magnetic - VDF:", ms_stats(mag_us - v_us))
     
 @dataclass(frozen=True)
 class VDFData:
