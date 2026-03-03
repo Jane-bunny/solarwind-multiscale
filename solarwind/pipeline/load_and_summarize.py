@@ -1,5 +1,5 @@
 import argparse
-from src.io.h5_loader import load_processed_h5
+from solarwind.io.h5_loader import load_processed_h5
 
 def main():
     p = argparse.ArgumentParser()

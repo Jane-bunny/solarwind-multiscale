@@ -1,5 +1,5 @@
 import argparse
-from src.io.h5_loader import inspect_h5
+from solarwind.io.h5_loader import inspect_h5
 
 
 def main() -> None:
