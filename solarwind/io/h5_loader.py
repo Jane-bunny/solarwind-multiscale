@@ -81,7 +81,6 @@ class VDFData:
     start_elevation: np.ndarray
     start_energy: np.ndarray
 
-
 @dataclass(frozen=True)
 class GroundMomentsData:
     epochs: np.ndarray
@@ -98,16 +97,20 @@ class GroundMomentsData:
     total_count: np.ndarray
     unrecovered_count: np.ndarray
 
-
 @dataclass(frozen=True)
 class MagneticData:
     epochs: np.ndarray
     B_RTN: np.ndarray
 
+@dataclass(frozen=True)
+class EnergyFluxData:
+    epochs: np.ndarray
+    eflux: np.ndarray
 
 @dataclass(frozen=True)
 class ProcessedData:
     vdf: VDFData
+    energy_flux: EnergyFluxData
     ground_moments: GroundMomentsData
     magnetic: MagneticData
 
@@ -119,11 +122,11 @@ class ProcessedData:
             [
                 "ProcessedData summary",
                 f"  VDF: {span(self.vdf.epochs)} | vdf shape={self.vdf.vdf.shape}",
+                f"  Energy flux: {span(self.energy_flux.epochs)} | eflux shape={self.energy_flux.eflux.shape}",
                 f"  Ground moments: {span(self.ground_moments.epochs)} | v_rtn shape={self.ground_moments.v_rtn.shape}",
                 f"  Magnetic: {span(self.magnetic.epochs)} | B_RTN shape={self.magnetic.B_RTN.shape}",
             ]
         )
-
 
 def load_processed_h5(h5_path: str | Path) -> ProcessedData:
     """
@@ -150,7 +153,7 @@ def load_processed_h5(h5_path: str | Path) -> ProcessedData:
             start_elevation=hdf["vdf/start_elevation"][:],
             start_energy=hdf["vdf/start_energy"][:],
         )
-
+    
         # Ground moments
         gm_epochs = struct_array_to_datetime(hdf["ground_moments/epochs"][:])
         gm_data = GroundMomentsData(
@@ -175,5 +178,16 @@ def load_processed_h5(h5_path: str | Path) -> ProcessedData:
             epochs=mag_epochs,
             B_RTN=hdf["magnetic/B_RTN"][:],
         )
+        # Energy flux
+        eflux_epochs = struct_array_to_datetime(hdf["energy_flux/epochs"][:])
+        eflux_data = EnergyFluxData(
+            epochs=eflux_epochs,
+            eflux=hdf["energy_flux/eflux"][:],
+        )
 
-    return ProcessedData(vdf=vdf_data, ground_moments=gm_data, magnetic=mag_data)
+    return ProcessedData(
+        vdf=vdf_data,
+        energy_flux=eflux_data,
+        ground_moments=gm_data,
+        magnetic=mag_data,
+    )
