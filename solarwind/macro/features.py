@@ -36,14 +36,13 @@ def build_macro_feature_matrix(
     T_diag_eV = data.ground_moments.tx_ty_tz_rtn.astype(float)   # eV (diag temps)
 
     N = n_cm3.shape[0]
-    if v_rtn.shape != (N, 3) or p_rtn.shape != (N, 3) or B_RTN_nT.shape != (N, 3) or T_diag_eV.shape != (N, 3):
+    if v_rtn.shape != (N, 3) or B_RTN_nT.shape != (N, 3) or T_diag_eV.shape != (N, 3):
         raise ValueError("Unexpected shapes in ProcessedData for macro features.")
 
     # Unit conversions
     v_SI = v_rtn * 1e3              # m/s
     B_SI = B_RTN_nT * 1e-9          # T
     n_SI = n_cm3 * 1e6              # m^-3
-    P_SI = p_rtn * 1e6              # J/m^3 (vector)
     T_diag_K = T_diag_eV * EV_TO_K  # K
 
     # Magnitudes
@@ -59,7 +58,6 @@ def build_macro_feature_matrix(
     v_rtn_x_over_vA = v_SI[:, 0] / vA_safe
     v_rtn_y_over_vA = v_SI[:, 1] / vA_safe
     v_rtn_z_over_vA = v_SI[:, 2] / vA_safe
-    B_rtn_over_vA = B_SI / vA_safe[:, None]      # (N,3)
 
     # Diagonal temps
     tr = T_diag_K[:, 0]
@@ -70,9 +68,22 @@ def build_macro_feature_matrix(
     t_trace = tr + tt + tn
     t_trace_iso = t_trace / 3.0
 
-    # Pressure trace isotropized for log feature
-    p_trace = P_SI[:, 0] + P_SI[:, 1] + P_SI[:, 2]
+    # Pressure: p_rtn is in J/cm^3 and can be (N,3) diag or (N,6) Voigt tensor
+    p_rtn = np.asarray(p_rtn, dtype=float)
+
+    if p_rtn.shape == (N, 3):
+        # diagonal components
+        p_trace_cm3 = p_rtn[:, 0] + p_rtn[:, 1] + p_rtn[:, 2]
+    elif p_rtn.shape == (N, 6):
+        # Voigt: [Pxx, Pyy, Pzz, Pxy, Pxz, Pyz] → trace uses only first three
+        p_trace_cm3 = p_rtn[:, 0] + p_rtn[:, 1] + p_rtn[:, 2]
+    else:
+        raise ValueError(f"Unexpected p_rtn shape {p_rtn.shape}; expected (N,3) or (N,6)")
+
+    # Convert J/cm^3 → J/m^3 for the trace, then isotropize
+    p_trace = p_trace_cm3 * 1e6
     p_trace_iso = p_trace / 3.0
+
 
     # B-projected parallel/perp temperatures (for anisotropy + scaled features)
     valid_B = b_magnitude >= b_floor_T
@@ -126,9 +137,6 @@ def build_macro_feature_matrix(
             log10_temperature,
             log10_pressure,
             log10_B,
-            B_rtn_over_vA[:, 0],
-            B_rtn_over_vA[:, 1],
-            B_rtn_over_vA[:, 2],
             vA,
             T_parallel_scaled,
             T_perp_scaled,
@@ -136,6 +144,9 @@ def build_macro_feature_matrix(
             M_ms,
         ]
     )
+    
+    if np.isnan(X).any() or np.isinf(X).any():
+        raise RuntimeError("Feature matrix contains NaN or inf values.")
 
     feature_names = [
         "v_rtn_x_over_vA",
@@ -146,19 +157,12 @@ def build_macro_feature_matrix(
         "log10_temperature",
         "log10_pressure",
         "log10_B",
-        "B_rtn_over_vA_x",
-        "B_rtn_over_vA_y",
-        "B_rtn_over_vA_z",
         "vA",
         "T_parallel_scaled",
         "T_perp_scaled",
         "log10_beta",
         "M_ms",
     ]
-
-    # Validation
-    if X.shape != (N, len(feature_names)):
-        raise RuntimeError(f"Feature matrix shape mismatch: {X.shape} vs expected {(N, len(feature_names))}")
 
     intermediates = {
         "vA": vA,
