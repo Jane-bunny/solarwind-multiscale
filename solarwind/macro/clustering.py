@@ -19,7 +19,7 @@ else:
 class MacroClusteringConfig:
     """Configuration for macro-regime clustering with HDBSCAN."""
 
-    min_cluster_size: int = 85
+    min_cluster_size: int = 80
     min_samples: int = 10
     cluster_selection_epsilon: float = 0.5
     metric: str = "euclidean"
@@ -40,7 +40,8 @@ class MacroClusteringModel:
     probabilities: np.ndarray
 
 
-def _require_hdbscan():
+def _require_hdbscan() -> Any:
+    """Import and return the ``hdbscan`` module with a clear install hint on failure."""
     try:
         import hdbscan
     except ImportError as exc:
@@ -112,6 +113,32 @@ def fit_macro_hdbscan(
     )
 
 
+def get_cluster_counts(labels: np.ndarray) -> dict[int, int]:
+    """
+    Count samples per label.
+
+    Includes noise label ``-1`` when present.
+    """
+    labels_arr = np.asarray(labels, dtype=int)
+    if labels_arr.ndim != 1:
+        raise ValueError("labels must be a 1D array.")
+
+    unique_labels, counts = np.unique(labels_arr, return_counts=True)
+    return {int(label): int(count) for label, count in zip(unique_labels, counts)}
+
+
+def get_noise_fraction(labels: np.ndarray) -> float:
+    """
+    Compute the fraction of samples labeled as HDBSCAN noise (``-1``).
+    """
+    labels_arr = np.asarray(labels, dtype=int)
+    if labels_arr.ndim != 1:
+        raise ValueError("labels must be a 1D array.")
+    if labels_arr.size == 0:
+        return 0.0
+    return float(np.mean(labels_arr == -1))
+
+
 def save_macro_model(model: MacroClusteringModel, path: Path) -> None:
     """
     Save a fitted macro clustering model to disk via joblib.
@@ -150,7 +177,7 @@ def load_macro_model(path: Path) -> MacroClusteringModel:
 
 def summarize_clusters(
     X: np.ndarray, labels: np.ndarray, feature_names: list[str]
-) -> dict:
+) -> dict[str, Any]:
     """
     Summarize cluster assignments and feature statistics per cluster.
 
@@ -172,15 +199,18 @@ def summarize_clusters(
     unique_labels = np.unique(labels_arr)
     cluster_ids = unique_labels[unique_labels != -1]
     n_clusters = int(cluster_ids.size)
-    noise_fraction = float(np.mean(labels_arr == -1))
+    noise_fraction = get_noise_fraction(labels_arr)
 
-    cluster_sizes: dict[int, int] = {}
+    cluster_sizes_all = get_cluster_counts(labels_arr)
+    cluster_sizes: dict[int, int] = {
+        int(cluster_id): int(cluster_sizes_all[int(cluster_id)])
+        for cluster_id in cluster_ids
+    }
     per_cluster_feature_stats: dict[int, dict[str, dict[str, float]]] = {}
 
     for cluster_id in cluster_ids:
         mask = labels_arr == cluster_id
         X_cluster = X_arr[mask]
-        cluster_sizes[int(cluster_id)] = int(X_cluster.shape[0])
 
         means = np.mean(X_cluster, axis=0)
         stds = np.std(X_cluster, axis=0)
