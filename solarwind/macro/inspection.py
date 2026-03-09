@@ -89,29 +89,46 @@ def plot_cluster_feature_profiles(
     X: np.ndarray,
     labels: np.ndarray,
     feature_names: list[str],
+    *,
+    standardize: bool = False,
+    statistic: str = "mean",
 ) -> tuple[Figure, Axes, dict[int, dict[str, float]]]:
     """
-    Plot mean feature profiles per cluster, excluding noise points.
+    Plot cluster feature profiles, excluding noise points.
     """
     X_arr, labels_arr = _validate_X_labels(X, labels)
     if len(feature_names) != X_arr.shape[1]:
         raise ValueError("feature_names length must match number of columns in X.")
+    if statistic not in {"mean", "median"}:
+        raise ValueError("statistic must be either 'mean' or 'median'.")
+
+    X_eval = StandardScaler().fit_transform(X_arr) if standardize else X_arr
 
     cluster_ids = [int(lbl) for lbl in np.unique(labels_arr) if int(lbl) != -1]
-    cluster_means_dict: dict[int, dict[str, float]] = {}
+    cluster_profiles_dict: dict[int, dict[str, float]] = {}
 
     fig, ax = plt.subplots(figsize=(max(8, len(feature_names) * 0.6), 5))
     x_positions = np.arange(len(feature_names))
 
     for cluster_id in cluster_ids:
         mask = labels_arr == cluster_id
-        means = np.mean(X_arr[mask], axis=0)
-        means_py = [float(v) for v in means.tolist()]
-        cluster_means_dict[cluster_id] = {
-            feature_name: mean_val
-            for feature_name, mean_val in zip(feature_names, means_py)
+        profile = (
+            np.mean(X_eval[mask], axis=0)
+            if statistic == "mean"
+            else np.median(X_eval[mask], axis=0)
+        )
+        profile_py = [float(v) for v in profile.tolist()]
+        cluster_profiles_dict[cluster_id] = {
+            feature_name: profile_val
+            for feature_name, profile_val in zip(feature_names, profile_py)
         }
-        ax.plot(x_positions, means_py, marker="o", linewidth=1.5, label=f"cluster {cluster_id}")
+        ax.plot(
+            x_positions,
+            profile_py,
+            marker="o",
+            linewidth=1.5,
+            label=f"cluster {cluster_id}",
+        )
 
     if not cluster_ids:
         ax.text(
@@ -125,12 +142,14 @@ def plot_cluster_feature_profiles(
 
     ax.set_xticks(x_positions, feature_names, rotation=45, ha="right")
     ax.set_xlabel("Feature")
-    ax.set_ylabel("Mean Value")
-    ax.set_title("Cluster Feature Profiles (Noise Excluded)")
+    y_mode = "Standardized" if standardize else "Raw"
+    stat_label = "Mean" if statistic == "mean" else "Median"
+    ax.set_ylabel(f"{stat_label} Value")
+    ax.set_title(f"Cluster Feature Profiles ({y_mode} {stat_label}, Noise Excluded)")
     if cluster_ids:
         ax.legend(loc="best", fontsize=8)
     fig.tight_layout()
-    return fig, ax, cluster_means_dict
+    return fig, ax, cluster_profiles_dict
 
 
 def plot_cluster_size_distribution(labels: np.ndarray) -> tuple[Figure, Axes, dict[int, int]]:
@@ -262,6 +281,66 @@ def plot_cluster_time_series(
     ax.set_xlabel(x_label)
     ax.set_ylabel("Cluster Label")
     ax.set_title("Cluster Labels Over Time")
+    ax.legend(loc="best", fontsize=8)
+    fig.tight_layout()
+    return fig, ax
+
+
+def plot_feature_scatter_by_cluster(
+    X: np.ndarray,
+    labels: np.ndarray,
+    feature_names: list[str],
+    feature_x: str,
+    feature_y: str,
+) -> tuple[Figure, Axes]:
+    """
+    Plot samples in a two-feature space colored by cluster label.
+
+    Noise points (label ``-1``) are displayed in gray.
+    """
+    X_arr, labels_arr = _validate_X_labels(X, labels)
+    if len(feature_names) != X_arr.shape[1]:
+        raise ValueError("feature_names length must match number of columns in X.")
+    if feature_x not in feature_names:
+        raise ValueError(f"feature_x must be one of feature_names: {feature_x!r}")
+    if feature_y not in feature_names:
+        raise ValueError(f"feature_y must be one of feature_names: {feature_y!r}")
+
+    x_idx = feature_names.index(feature_x)
+    y_idx = feature_names.index(feature_y)
+
+    unique_labels = np.unique(labels_arr)
+    non_noise_labels = [int(lbl) for lbl in unique_labels if int(lbl) != -1]
+    cmap = plt.get_cmap("tab20")
+    denom = max(len(non_noise_labels), 1)
+
+    fig, ax = plt.subplots(figsize=(7, 6))
+    for idx, cluster_id in enumerate(non_noise_labels):
+        mask = labels_arr == cluster_id
+        color = cmap(idx / denom)
+        ax.scatter(
+            X_arr[mask, x_idx],
+            X_arr[mask, y_idx],
+            s=20,
+            alpha=0.8,
+            color=color,
+            label=f"cluster {cluster_id}",
+        )
+
+    if np.any(labels_arr == -1):
+        noise_mask = labels_arr == -1
+        ax.scatter(
+            X_arr[noise_mask, x_idx],
+            X_arr[noise_mask, y_idx],
+            s=20,
+            alpha=0.7,
+            color="gray",
+            label="noise (-1)",
+        )
+
+    ax.set_xlabel(feature_x)
+    ax.set_ylabel(feature_y)
+    ax.set_title(f"Cluster Scatter: {feature_x} vs {feature_y}")
     ax.legend(loc="best", fontsize=8)
     fig.tight_layout()
     return fig, ax
