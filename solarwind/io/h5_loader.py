@@ -126,6 +126,7 @@ class MagneticData:
 class EnergyFluxData:
     epochs: np.ndarray
     eflux: np.ndarray
+    energy_level: np.ndarray
 
 @dataclass(frozen=True)
 class ProcessedData:
@@ -203,6 +204,7 @@ def load_processed_h5(h5_path: str | Path) -> ProcessedData:
         eflux_data = EnergyFluxData(
             epochs=eflux_epochs,
             eflux=hdf["energy_flux/eflux"][:],
+            energy_level=hdf["energy_flux/energy_level"][:],
         )
 
     return ProcessedData(
