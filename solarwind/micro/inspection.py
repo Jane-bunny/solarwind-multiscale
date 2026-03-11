@@ -161,7 +161,6 @@ def _centered_rolling_mean(values: np.ndarray, window: int) -> np.ndarray:
 
     sums = np.convolve(filled, kernel, mode="same")
     counts = np.convolve(valid, kernel, mode="same")
-
     smoothed = np.full(values_arr.shape, np.nan, dtype=float)
     mask = counts > 0
     smoothed[mask] = sums[mask] / counts[mask]
