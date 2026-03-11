@@ -589,17 +589,34 @@ def plot_macro_micro_alignment(
         axes[0].plot(
             timestamps_arr,
             weights_arr[:, component_idx],
+            linewidth=2,
+            linestyle="-",
+            alpha=0.9,
             label=f"Component {component_idx}",
         )
     axes[0].set_ylabel("Mixture weight")
     axes[0].set_title("Micro Component Weights")
+    axes[0].grid(True, alpha=0.3)
+    axes[0].spines["top"].set_visible(False)
+    axes[0].spines["right"].set_visible(False)
     axes[0].legend()
 
-    axes[1].step(timestamps_arr, macro_labels_arr, where="mid")
-    axes[1].scatter(timestamps_arr, macro_labels_arr, s=12)
+    axes[1].step(
+        timestamps_arr,
+        macro_labels_arr,
+        where="mid",
+        linewidth=2,
+        linestyle="--",
+        alpha=0.8,
+        label="Macro label",
+    )
     axes[1].set_xlabel("Timestamp")
     axes[1].set_ylabel("Macro label")
     axes[1].set_title("Macro Cluster Labels")
+    axes[1].grid(True, alpha=0.3)
+    axes[1].spines["top"].set_visible(False)
+    axes[1].spines["right"].set_visible(False)
+    axes[1].legend()
 
     fig.tight_layout()
     return fig, axes
