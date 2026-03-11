@@ -22,8 +22,8 @@ def _validate_component_means(
 
     if timestamps_arr.ndim != 1:
         raise ValueError("timestamps must be a 1D array.")
-    if means_arr.ndim != 3 or means_arr.shape[2] != 3:
-        raise ValueError("means must have shape (n_time, n_components, 3).")
+    if means_arr.ndim != 3:
+        raise ValueError("means must have shape (n_time, n_components, n_dims).")
     if means_arr.shape[0] != timestamps_arr.shape[0]:
         raise ValueError("timestamps length must match the time dimension of means.")
 
@@ -158,7 +158,6 @@ def _centered_rolling_mean(values: np.ndarray, window: int) -> np.ndarray:
     kernel = np.ones(window, dtype=float)
     valid = np.isfinite(values_arr).astype(float)
     filled = np.where(np.isfinite(values_arr), values_arr, 0.0)
-
     sums = np.convolve(filled, kernel, mode="same")
     counts = np.convolve(valid, kernel, mode="same")
     smoothed = np.full(values_arr.shape, np.nan, dtype=float)
@@ -278,6 +277,38 @@ def _component_permutation(prev_means: np.ndarray, curr_means: np.ndarray) -> np
     return _greedy_assignment(cost_matrix)
 
 
+def _slot_permutation_with_missing(
+    prev_means: np.ndarray,
+    curr_means: np.ndarray,
+) -> np.ndarray:
+    """Align current components to previous slots while allowing NaN-padded absence."""
+    n_components = prev_means.shape[0]
+    permutation = np.full(n_components, -1, dtype=int)
+
+    prev_present = np.all(np.isfinite(prev_means), axis=1)
+    curr_present = np.all(np.isfinite(curr_means), axis=1)
+    prev_idx = np.flatnonzero(prev_present)
+    curr_idx = np.flatnonzero(curr_present)
+
+    if curr_idx.size == 0:
+        return permutation
+
+    assigned_curr: set[int] = set()
+
+    if prev_idx.size > 0:
+        matched_curr_local = _component_permutation(prev_means[prev_idx], curr_means[curr_idx])
+        matched_curr = curr_idx[matched_curr_local]
+        permutation[prev_idx] = matched_curr
+        assigned_curr.update(int(idx) for idx in matched_curr)
+
+    remaining_curr = [int(idx) for idx in curr_idx if int(idx) not in assigned_curr]
+    remaining_slots = [idx for idx in range(n_components) if permutation[idx] == -1]
+    for slot_idx, curr_idx_val in zip(remaining_slots, remaining_curr):
+        permutation[slot_idx] = curr_idx_val
+
+    return permutation
+
+
 def align_components_by_mean(
     means: np.ndarray,
     weights: np.ndarray | None = None,
@@ -292,10 +323,8 @@ def align_components_by_mean(
     previous aligned timestamp using one-to-one nearest assignments.
     """
     means_arr = np.asarray(means, dtype=float)
-    if means_arr.ndim != 3 or means_arr.shape[2] != 3:
-        raise ValueError("means must have shape (n_time, n_components, 3).")
-    if not np.all(np.isfinite(means_arr)):
-        raise ValueError("means must contain only finite values.")
+    if means_arr.ndim != 3:
+        raise ValueError("means must have shape (n_time, n_components, n_dims).")
 
     weights_arr: np.ndarray | None = None
     if weights is not None:
@@ -311,13 +340,16 @@ def align_components_by_mean(
     permutations = np.tile(np.arange(n_components, dtype=int), (n_time, 1))
 
     for time_idx in range(1, n_time):
-        permutation = _component_permutation(
+        permutation = _slot_permutation_with_missing(
             aligned_means[time_idx - 1],
             means_arr[time_idx],
         )
-        aligned_means[time_idx] = means_arr[time_idx, permutation, :]
+        aligned_means[time_idx] = np.full_like(aligned_means[time_idx], np.nan)
+        valid_slots = permutation >= 0
+        aligned_means[time_idx, valid_slots] = means_arr[time_idx, permutation[valid_slots], :]
         if aligned_weights is not None:
-            aligned_weights[time_idx] = weights_arr[time_idx, permutation]
+            aligned_weights[time_idx] = np.full_like(aligned_weights[time_idx], np.nan)
+            aligned_weights[time_idx, valid_slots] = weights_arr[time_idx, permutation[valid_slots]]
         permutations[time_idx] = permutation
 
     return aligned_means, aligned_weights, permutations
@@ -830,14 +862,17 @@ def summarize_alignment_transitions(
         "timestamp_idx",
         "aligned_component",
         "is_present",
-        "mean_v0",
-        "mean_v1",
-        "mean_v2",
         "speed",
     }
     missing = required_columns.difference(component_df.columns)
     if missing:
         raise ValueError(f"component_df is missing required columns: {sorted(missing)}")
+    mean_columns = sorted(
+        [col for col in component_df.columns if col.startswith("mean_v")],
+        key=lambda col: int(col.replace("mean_v", "")),
+    )
+    if not mean_columns:
+        raise ValueError("component_df must contain mean_v* columns.")
 
     working_df = component_df.sort_values(
         ["timestamp_idx", "aligned_component"],
@@ -849,9 +884,9 @@ def summarize_alignment_transitions(
     has_weight = "weight" in working_df.columns
     has_cov_trace = "cov_trace" in working_df.columns
 
-    for time_idx in timestamps[:-1]:
+    for time_idx, next_time_idx in zip(timestamps[:-1], timestamps[1:]):
         current_df = working_df[working_df["timestamp_idx"] == time_idx]
-        next_df = working_df[working_df["timestamp_idx"] == time_idx + 1]
+        next_df = working_df[working_df["timestamp_idx"] == next_time_idx]
 
         merged = current_df.merge(
             next_df,
@@ -870,8 +905,14 @@ def summarize_alignment_transitions(
             cov_trace_jump = np.nan
 
             if present_t and present_t1:
-                mean_t = np.asarray([row.mean_v0_t, row.mean_v1_t, row.mean_v2_t], dtype=float)
-                mean_t1 = np.asarray([row.mean_v0_t1, row.mean_v1_t1, row.mean_v2_t1], dtype=float)
+                mean_t = np.asarray(
+                    [getattr(row, f"{col}_t", np.nan) for col in mean_columns],
+                    dtype=float,
+                )
+                mean_t1 = np.asarray(
+                    [getattr(row, f"{col}_t1", np.nan) for col in mean_columns],
+                    dtype=float,
+                )
                 if np.all(np.isfinite(mean_t)) and np.all(np.isfinite(mean_t1)):
                     mean_velocity_jump = float(np.linalg.norm(mean_t1 - mean_t))
 
