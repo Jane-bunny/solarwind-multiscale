@@ -1,6 +1,6 @@
 # Solar Wind Multiscale Analysis
 
-### Project Overview
+### 1. Project Overview
 
 This repository reproduces and extends a master’s thesis analysis of solar wind plasma regimes using data-driven methods. The project investigates the macro-scale and micro-scale structure of the solar wind by combining plasma physics knowledge with modern machine learning techniques.
 
@@ -12,7 +12,7 @@ The analysis is built as a multiscale modelling pipeline consisting of three lev
 - Micro scale: modelling of particle velocity distribution functions to identify particle species
 - Dynamics: discovery of governing relationships describing regime evolution based on macro clusters
 
-### Pipelibe Overview
+### 2. Pipeline Overview
 
 Spacecraft plasma data
         ↓
@@ -25,7 +25,7 @@ Micro particle modelling (GMM)
 Regime dynamics discovery (SINDy)
 
 
-### Macro Regime Identification
+### 3. Macro Regime Identification
 
 #### Overview
 The macro modelling stage identifies dominant solar wind plasma regimes using an unsupervised clustering approach. Feature vectors describing plasma conditions were constructed from magnetic field, velocity, density, pressure, and derived thermodynamic quantities. These features capture the macroscopic state of the plasma environment.
@@ -99,8 +99,132 @@ Identifying these regimes allows later modelling steps to analyze plasma behavio
 - velocity vs density scatter
 - plasma beta vs velocity
 
+### 4. Micro Population Structure (GMM)
 
+#### Overview
 
+The micro modelling stage analyses the particle velocity distribution functions (VDFs) to identify distinct particle populations within the solar wind plasma.
+
+Gaussian Mixture Models (GMM) were applied to the velocity-space distributions at each timestamp. Each fitted model decomposes the particle population into a small number of components representing distinct dynamical sub-populations.
+
+Because mixture components can change order between timestamps, a temporal alignment procedure was applied to track consistent components over time.
+
+The resulting model identifies:
+- 4 persistent particle populations
+- evolving mixture weights across time
+- coherent velocity structures for each population
+
+These components represent the microscopic structure of the plasma, complementing the macroscopic regimes identified in the macro clustering stage.
+
+#### Observed Micro Structure
+
+Several diagnostics were used to interpret the component evolution:
+- component velocity centroid evolution
+- mixture weight evolution
+- component covariance evolution
+- relationships between component weights and plasma parameters
+
+These diagnostics reveal a stable multi-population plasma structure punctuated by a major dynamical transition.
+
+#### Population Behaviour
+##### Component 0 — Slow Background Population
+
+Component 0 represents one of the slower plasma populations in the velocity distribution.
+
+Before the major transition, it maintains a relatively stable weight around ~0.30 and exhibits moderate velocity magnitudes compared to the other components.
+
+However, after the transition near timestamp ~720, its population drops significantly and remains weak for the remainder of the interval.
+
+This behaviour suggests that this population is associated primarily with the slow-wind dominated regime identified in the macro clustering stage.
+
+Rather than driving dynamical changes, this population appears to represent a background flow component that weakens when the plasma environment shifts to faster flow conditions.
+
+##### Component 1 — Intermediate Population
+
+Component 1 exhibits intermediate velocities and maintains a moderate mixture weight throughout much of the time series.
+
+Its population decreases sharply during the regime transition, indicating sensitivity to changing plasma conditions.
+
+This behaviour suggests that Component 1 represents a transitional particle population, responsive to changes in the large-scale plasma state but not dominating the energetic dynamics of the system.
+
+Such populations may represent particles partially coupled to evolving magnetic structures or thermal gradients within the flow.
+
+##### Component 2 — Fast Population
+
+Component 2 is initially a minor population but becomes significantly more prominent after the regime transition.
+
+Following the transition, both its mixture weight and velocity magnitude increase noticeably, suggesting a shift toward a faster-moving plasma population.
+
+This behaviour aligns well with the macro regime change toward lower density and higher velocity plasma conditions, which are characteristic of fast solar wind streams.
+
+Component 2 therefore appears to represent a fast-moving particle population associated with the post-transition regime.
+
+##### Component 3 — Persistent Energetic Population
+
+Component 3 remains present throughout the interval with relatively stable mixture weight.
+
+Its velocity magnitude is consistently among the highest across the four components, indicating a dynamically active population.
+
+Unlike Components 0 and 1, it does not collapse during the regime transition, suggesting that this population remains active across both plasma regimes.
+
+This persistence suggests that Component 3 represents a high-energy particle population that contributes to energy transport throughout the interval.
+
+#### Regime Transition
+
+One of the most striking features of the micro analysis is a sharp redistribution of particle populations near timestamp ~720.
+
+At this point:
+- Component 0 collapses in population
+- Component 1 decreases strongly
+- Component 2 becomes dominant
+- Component 3 remains active
+
+Simultaneously, several macroscopic plasma variables change:
+- plasma density drops
+- temperature increases
+- solar wind velocity increases
+
+These simultaneous changes indicate that the spacecraft transitions between two distinct solar wind regimes, consistent with the macro clustering results.
+
+#### Connection to Macro Regimes
+
+The micro population behaviour aligns closely with the macro clustering results.
+
+Before the transition:
+- plasma density is relatively high
+- slow-wind conditions dominate
+- Components 0, 1, and 3 share comparable weights
+
+After the transition:
+- plasma density decreases
+- velocity increases
+- Component 2 becomes dominant
+
+This correspondence suggests that the micro particle populations reorganize as the large-scale plasma regime changes.
+
+The macro clustering therefore provides the environmental context, while the micro analysis reveals how the underlying particle populations evolve within those environments.
+
+#### Physical Interpretation
+
+The observed behaviour is consistent with a slow-to-fast solar wind transition, potentially associated with a compressed interaction region where faster solar wind overtakes slower plasma.
+
+Such regions are known to produce:
+- velocity increases
+- density drops
+- redistribution of particle populations
+- magnetic structure reconfiguration
+
+The micro population shifts observed here therefore appear to reflect particle-level responses to large-scale solar wind dynamics.
+
+#### Role in the Multiscale Pipeline
+
+Together with the macro clustering results, the micro modelling stage forms the second layer of the multiscale pipeline:
+
+macro scale → plasma regimes (HDBSCAN)
+micro scale → particle populations (GMM)
+dynamics → regime evolution (SINDy)
+
+The micro analysis provides a particle-level view of the plasma structure, enabling later dynamical modelling to examine how these populations evolve and interact over time.
 
 
 

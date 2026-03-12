@@ -710,7 +710,7 @@ def plot_macro_micro_alignment(
     macro_labels: np.ndarray,
 ) -> tuple[Figure, list[Axes]]:
     """
-    Plot aligned micro component weights alongside macro cluster labels over time.
+    Plot aligned micro component weights with macro-regime background shading.
     """
     timestamps_arr, weights_arr = _validate_component_weights(timestamps, micro_weights)
     macro_labels_arr = np.asarray(macro_labels)
@@ -720,11 +720,36 @@ def plot_macro_micro_alignment(
     if macro_labels_arr.shape[0] != timestamps_arr.shape[0]:
         raise ValueError("macro_labels length must match timestamps.")
 
-    fig, axes_arr = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
-    axes = np.atleast_1d(axes_arr).tolist()
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    cmap = plt.get_cmap("tab20")
+
+    if timestamps_arr.size > 0:
+        segment_start = 0
+        seen_labels: set[int] = set()
+        for idx in range(1, len(timestamps_arr) + 1):
+            segment_ended = (
+                idx == len(timestamps_arr)
+                or macro_labels_arr[idx] != macro_labels_arr[segment_start]
+            )
+            if not segment_ended:
+                continue
+
+            label = int(macro_labels_arr[segment_start])
+            x0 = timestamps_arr[segment_start] - 0.5
+            x1 = timestamps_arr[idx - 1] + 0.5
+            shade_label = None if label in seen_labels else f"Regime {label}"
+            ax.axvspan(
+                x0,
+                x1,
+                color=cmap(label % 20) if label >= 0 else "0.85",
+                alpha=0.18 if label >= 0 else 0.25,
+                label=shade_label,
+            )
+            seen_labels.add(label)
+            segment_start = idx
 
     for component_idx in range(weights_arr.shape[1]):
-        axes[0].plot(
+        ax.plot(
             timestamps_arr,
             weights_arr[:, component_idx],
             linewidth=2,
@@ -732,32 +757,17 @@ def plot_macro_micro_alignment(
             alpha=0.9,
             label=f"Component {component_idx}",
         )
-    axes[0].set_ylabel("Mixture weight")
-    axes[0].set_title("Micro Component Weights")
-    axes[0].grid(True, alpha=0.3)
-    axes[0].spines["top"].set_visible(False)
-    axes[0].spines["right"].set_visible(False)
-    axes[0].legend()
 
-    axes[1].step(
-        timestamps_arr,
-        macro_labels_arr,
-        where="mid",
-        linewidth=2,
-        linestyle="--",
-        alpha=0.8,
-        label="Macro label",
-    )
-    axes[1].set_xlabel("Timestamp")
-    axes[1].set_ylabel("Macro label")
-    axes[1].set_title("Macro Cluster Labels")
-    axes[1].grid(True, alpha=0.3)
-    axes[1].spines["top"].set_visible(False)
-    axes[1].spines["right"].set_visible(False)
-    axes[1].legend()
+    ax.set_xlabel("Time Index")
+    ax.set_ylabel("Mixture weight")
+    ax.set_title("Aligned Micro Component Weights with Macro Regime Shading")
+    ax.grid(True, alpha=0.3)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.legend(loc="best", ncol=2)
 
     fig.tight_layout()
-    return fig, axes
+    return fig, [ax]
 
 
 def build_aligned_component_dataframe(
