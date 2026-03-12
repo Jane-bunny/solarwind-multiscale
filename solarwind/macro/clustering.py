@@ -30,7 +30,13 @@ class MacroClusteringConfig:
 
 @dataclass
 class MacroClusteringModel:
-    """Container for fitted macro clustering artifacts and outputs."""
+    """
+    Container for fitted macro clustering artifacts and outputs.
+
+    The ``labels`` and ``probabilities`` arrays are indexed on the original
+    processed-data time axis used to build the macro feature matrix. This
+    project uses ``timestamp_idx`` to refer to that canonical time index.
+    """
 
     config: MacroClusteringConfig
     feature_names: list[str]
@@ -38,6 +44,9 @@ class MacroClusteringModel:
     clusterer: HDBSCANType
     labels: np.ndarray
     probabilities: np.ndarray
+    n_input_timestamps: int | None = None
+    time_axis_name: str = "timestamp_idx"
+    time_axis_description: str = "Original processed-data time index used to build the macro feature matrix."
 
 
 def _require_hdbscan() -> Any:
@@ -70,7 +79,8 @@ def fit_macro_hdbscan(
     Returns
     -------
     MacroClusteringModel
-        Fitted model including labels, probabilities, scaler, and clusterer.
+        Fitted model including labels, probabilities, scaler, clusterer,
+        and metadata describing the canonical macro time axis.
     """
     hdbscan = _require_hdbscan()
 
@@ -110,6 +120,7 @@ def fit_macro_hdbscan(
         clusterer=clusterer,
         labels=np.asarray(labels, dtype=int),
         probabilities=probabilities,
+        n_input_timestamps=int(X_arr.shape[0]),
     )
 
 

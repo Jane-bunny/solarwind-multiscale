@@ -43,6 +43,13 @@ def run_micro_pipeline(
     Global array coercion and dataset-wide dimension checks are performed
     once at pipeline entry so the per-timestamp slicing helper can remain
     lightweight inside the main loop.
+
+    Time-axis convention
+    --------------------
+    ``time_idx`` and the returned ``valid_timestamps`` are always expressed on
+    the original processed-data time axis of the input ``vdf`` array. Downstream
+    code should treat these indices as the canonical ``timestamp_idx`` basis for
+    joins against macro labels or other time-aligned plasma variables.
     """
     vdf_arr = np.asarray(vdf, dtype=float)
     start_el_arr = np.asarray(start_elevation, dtype=int)
@@ -146,4 +153,6 @@ def run_micro_pipeline(
         "component_summaries": component_summaries,
         "valid_timestamps": valid_timestamps,
         "n_input_timestamps": n_time,
+        "time_axis_name": "timestamp_idx",
+        "time_axis_description": "Original processed-data time index of the input VDF array.",
     }

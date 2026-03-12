@@ -1,8 +1,31 @@
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from sklearn.decomposition import PCA
 from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import StandardScaler
+
+
+def summarize_feature_diagnostics(X, feature_names, constant_threshold=1e-12):
+    """Summarize feature ranges and flag nearly constant macro features."""
+    X_arr = np.asarray(X, dtype=float)
+    if X_arr.ndim != 2:
+        raise ValueError("X must be a 2D array-like object.")
+    if len(feature_names) != X_arr.shape[1]:
+        raise ValueError("feature_names length must match number of columns in X.")
+    if constant_threshold < 0:
+        raise ValueError("constant_threshold must be non-negative.")
+
+    return pd.DataFrame(
+        {
+            "feature": list(feature_names),
+            "min": np.nanmin(X_arr, axis=0),
+            "max": np.nanmax(X_arr, axis=0),
+            "mean": np.nanmean(X_arr, axis=0),
+            "std": np.nanstd(X_arr, axis=0),
+            "is_nearly_constant": np.nanstd(X_arr, axis=0) < constant_threshold,
+        }
+    )
 
 
 def plot_feature_correlation(X, feature_names):

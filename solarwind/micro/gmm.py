@@ -127,11 +127,23 @@ def save_micro_results(
     This helper persists pipeline outputs such as ``valid_timestamps``,
     ``labels``, ``component_summaries``, and optionally fitted GMM models,
     so the micro-scale analysis stage can be reloaded without rerunning
-    the full VDF processing workflow.
+    the full VDF processing workflow. When absent, canonical time-axis
+    metadata are added with the convention that ``valid_timestamps`` are
+    expressed on the original processed-data ``timestamp_idx`` axis.
     """
     out_path = Path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(results, out_path)
+    results_to_save = dict(results)
+    results_to_save.setdefault("time_axis_name", "timestamp_idx")
+    results_to_save.setdefault(
+        "time_axis_description",
+        "Original processed-data time index corresponding to valid_timestamps.",
+    )
+    if "valid_timestamps" in results_to_save and "n_input_timestamps" not in results_to_save:
+        valid_timestamps = np.asarray(results_to_save["valid_timestamps"], dtype=int)
+        if valid_timestamps.size > 0:
+            results_to_save["n_input_timestamps"] = int(np.max(valid_timestamps) + 1)
+    joblib.dump(results_to_save, out_path)
     return out_path.resolve()
 
 
@@ -148,4 +160,12 @@ def load_micro_results(
     in_path = Path(path)
     if not in_path.exists():
         raise FileNotFoundError(f"Micro results file not found: {in_path}")
-    return joblib.load(in_path)
+    results = joblib.load(in_path)
+    if not isinstance(results, dict):
+        raise TypeError("Loaded micro results object is not a dictionary.")
+    results.setdefault("time_axis_name", "timestamp_idx")
+    results.setdefault(
+        "time_axis_description",
+        "Original processed-data time index corresponding to valid_timestamps.",
+    )
+    return results

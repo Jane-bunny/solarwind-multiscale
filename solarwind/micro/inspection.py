@@ -101,8 +101,49 @@ def _validate_aligned_component_arrays(
     return means_arr, weights_arr, covariances_arr, macro_labels_arr, timestamps_arr
 
 
+def attach_series_by_timestamp_idx(
+    component_df: pd.DataFrame,
+    values: np.ndarray,
+    *,
+    column_name: str,
+    n_input_timestamps: int | None = None,
+) -> pd.DataFrame:
+    """
+    Attach a 1D time-aligned series to a component dataframe via ``timestamp_idx``.
+
+    The ``component_df`` dataframe uses ``timestamp_idx`` as the canonical time
+    axis for aligned micro components. The input ``values`` array is assumed to
+    be indexed on that same original processed-data time axis, so each row in
+    the dataframe receives ``values[timestamp_idx]`` under ``column_name``.
+    """
+    required_columns = {"timestamp_idx", "aligned_component", "is_present"}
+    missing = required_columns.difference(component_df.columns)
+    if missing:
+        raise ValueError(f"component_df is missing required columns: {sorted(missing)}")
+    if not column_name:
+        raise ValueError("column_name must be a non-empty string.")
+
+    values_arr = np.asarray(values)
+    if values_arr.ndim != 1:
+        raise ValueError("values must be a 1D array indexed by the canonical timestamp axis.")
+    if n_input_timestamps is not None and values_arr.shape[0] != n_input_timestamps:
+        raise ValueError("values length must match n_input_timestamps when it is provided.")
+
+    timestamp_idx = np.asarray(component_df["timestamp_idx"], dtype=int)
+    if timestamp_idx.ndim != 1:
+        raise ValueError("component_df['timestamp_idx'] must be 1D.")
+    if np.any(timestamp_idx < 0):
+        raise ValueError("timestamp_idx values must be non-negative.")
+    if timestamp_idx.size > 0 and np.max(timestamp_idx) >= values_arr.shape[0]:
+        raise ValueError("timestamp_idx contains values outside the range of the provided series.")
+
+    result_df = component_df.copy()
+    result_df[column_name] = values_arr[timestamp_idx]
+    return result_df
+
+
 def _presence_mask_from_means(means: np.ndarray) -> np.ndarray:
-    """Treat NaN-padded aligned component slots as absent."""
+    """Treat NaN-padded or partially invalid aligned component slots as absent."""
     means_arr = np.asarray(means, dtype=float)
     return np.all(np.isfinite(means_arr), axis=2)
 
@@ -190,25 +231,37 @@ def extract_component_timeseries(
     n_time = len(component_summaries)
     n_components_arr = np.zeros(n_time, dtype=int)
     max_components = 0
+    n_dims: int | None = None
 
     parsed_summaries: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
     for idx, summary in enumerate(component_summaries):
         if not isinstance(summary, dict):
             raise ValueError(f"component_summaries[{idx}] must be a dictionary.")
 
-        means = np.asarray(summary.get("means", np.empty((0, 3))), dtype=float)
-        covariances = np.asarray(summary.get("covariances", np.empty((0, 3, 3))), dtype=float)
+        means = np.asarray(summary.get("means", np.empty((0, 0))), dtype=float)
+        covariances = np.asarray(summary.get("covariances", np.empty((0, 0, 0))), dtype=float)
         weights = np.asarray(summary.get("weights", np.empty((0,))), dtype=float)
 
-        if means.ndim != 2 or means.shape[-1] != 3:
-            raise ValueError(f"component_summaries[{idx}]['means'] must have shape (n_components, 3).")
-        if covariances.ndim != 3 or covariances.shape[-2:] != (3, 3):
+        if means.ndim != 2:
             raise ValueError(
-                f"component_summaries[{idx}]['covariances'] must have shape (n_components, 3, 3)."
+                f"component_summaries[{idx}]['means'] must have shape (n_components, n_dims)."
+            )
+        if covariances.ndim != 3:
+            raise ValueError(
+                f"component_summaries[{idx}]['covariances'] must have shape "
+                "(n_components, n_dims, n_dims)."
+            )
+        if covariances.shape[0] != means.shape[0]:
+            raise ValueError(
+                f"component_summaries[{idx}] contains inconsistent component counts across arrays."
+            )
+        if means.shape[1] != covariances.shape[1] or covariances.shape[1] != covariances.shape[2]:
+            raise ValueError(
+                f"component_summaries[{idx}] contains incompatible mean/covariance dimensions."
             )
         if weights.ndim != 1:
             raise ValueError(f"component_summaries[{idx}]['weights'] must have shape (n_components,).")
-        if not (means.shape[0] == covariances.shape[0] == weights.shape[0]):
+        if means.shape[0] != weights.shape[0]:
             raise ValueError(
                 f"component_summaries[{idx}] contains inconsistent component counts across arrays."
             )
@@ -219,12 +272,18 @@ def extract_component_timeseries(
                 f"component_summaries[{idx}]['n_components'] does not match the array shapes."
             )
 
+        if n_dims is None:
+            n_dims = int(means.shape[1])
+        elif means.shape[1] != n_dims:
+            raise ValueError("All component summaries must use the same mean-vector dimension.")
+
         n_components_arr[idx] = n_components
         max_components = max(max_components, n_components)
         parsed_summaries.append((means, covariances, weights))
 
-    means_stack = np.full((n_time, max_components, 3), np.nan, dtype=float)
-    covariances_stack = np.full((n_time, max_components, 3, 3), np.nan, dtype=float)
+    n_dims = 0 if n_dims is None else n_dims
+    means_stack = np.full((n_time, max_components, n_dims), np.nan, dtype=float)
+    covariances_stack = np.full((n_time, max_components, n_dims, n_dims), np.nan, dtype=float)
     weights_stack = np.full((n_time, max_components), np.nan, dtype=float)
 
     for idx, (means, covariances, weights) in enumerate(parsed_summaries):
@@ -241,6 +300,96 @@ def extract_component_timeseries(
         "covariances": covariances_stack,
         "weights": weights_stack,
         "n_components": n_components_arr,
+    }
+
+
+def summarize_component_count_distribution(
+    component_summaries: list[dict],
+) -> dict[str, object]:
+    """
+    Summarize how many mixture components were fitted across valid timestamps.
+    """
+    counts: list[int] = []
+    for idx, summary in enumerate(component_summaries):
+        if not isinstance(summary, dict):
+            raise ValueError(f"component_summaries[{idx}] must be a dictionary.")
+        n_components = int(summary.get("n_components", 0))
+        if n_components < 0:
+            raise ValueError("n_components values must be non-negative.")
+        counts.append(n_components)
+
+    if not counts:
+        return {
+            "n_valid_timestamps": 0,
+            "min_components": 0,
+            "max_components": 0,
+            "unique_components": [],
+            "component_count_histogram": {},
+        }
+
+    counts_arr = np.asarray(counts, dtype=int)
+    unique_counts, histogram = np.unique(counts_arr, return_counts=True)
+    return {
+        "n_valid_timestamps": int(counts_arr.size),
+        "min_components": int(np.min(counts_arr)),
+        "max_components": int(np.max(counts_arr)),
+        "unique_components": unique_counts.tolist(),
+        "component_count_histogram": {
+            int(count): int(freq) for count, freq in zip(unique_counts, histogram)
+        },
+    }
+
+
+def select_consistent_component_subset(
+    component_timeseries: dict[str, np.ndarray],
+    *,
+    target_n: int | None = None,
+) -> dict[str, np.ndarray | int]:
+    """
+    Select timestamps with a consistent fitted component count from stacked summaries.
+
+    The input is expected to be the dictionary returned by
+    ``extract_component_timeseries(...)``. When ``target_n`` is omitted, the
+    maximum fitted component count present in ``n_components`` is used.
+    """
+    required_keys = {"timestamps", "means", "covariances", "weights", "n_components"}
+    missing = required_keys.difference(component_timeseries.keys())
+    if missing:
+        raise ValueError(f"component_timeseries is missing required keys: {sorted(missing)}")
+
+    timestamps = np.asarray(component_timeseries["timestamps"], dtype=int)
+    means = np.asarray(component_timeseries["means"], dtype=float)
+    covariances = np.asarray(component_timeseries["covariances"], dtype=float)
+    weights = np.asarray(component_timeseries["weights"], dtype=float)
+    n_components = np.asarray(component_timeseries["n_components"], dtype=int)
+
+    n_time = timestamps.shape[0]
+    if means.ndim != 3 or means.shape[0] != n_time:
+        raise ValueError("means must have shape (n_time, n_components_max, n_dims).")
+    if covariances.ndim != 4 or covariances.shape[0] != n_time:
+        raise ValueError("covariances must have shape (n_time, n_components_max, n_dims, n_dims).")
+    if weights.ndim != 2 or weights.shape[0] != n_time:
+        raise ValueError("weights must have shape (n_time, n_components_max).")
+    if n_components.shape != (n_time,):
+        raise ValueError("n_components must have shape (n_time,).")
+
+    if target_n is None:
+        target_n = int(np.max(n_components)) if n_components.size > 0 else 0
+    if target_n < 0:
+        raise ValueError("target_n must be non-negative.")
+
+    mask = n_components == target_n
+    if n_time > 0 and not np.any(mask):
+        raise ValueError(f"No timestamps were fitted with n_components == {target_n}.")
+
+    return {
+        "target_n": int(target_n),
+        "mask": mask,
+        "timestamps": timestamps[mask],
+        "means": means[mask, :target_n, :],
+        "covariances": covariances[mask, :target_n, :, :],
+        "weights": weights[mask, :target_n],
+        "n_components": n_components[mask],
     }
 
 
@@ -370,9 +519,8 @@ def plot_component_mean_evolution(
     component_means = means_arr[:, component_index, :]
 
     fig, ax = plt.subplots(figsize=(8, 4))
-    ax.plot(timestamps_arr, component_means[:, 0], label="v_x")
-    ax.plot(timestamps_arr, component_means[:, 1], label="v_y")
-    ax.plot(timestamps_arr, component_means[:, 2], label="v_z")
+    for dim_idx in range(component_means.shape[1]):
+        ax.plot(timestamps_arr, component_means[:, dim_idx], label=f"mean_v{dim_idx}")
     ax.set_xlabel("Timestamp")
     ax.set_ylabel("Mean velocity (m/s)")
     ax.set_title(f"Mean Velocity Evolution for Component {component_index}")
@@ -459,9 +607,8 @@ def plot_all_component_mean_evolution(
 
     for component_idx, ax in enumerate(axes):
         component_means = means_arr[:, component_idx, :]
-        ax.plot(timestamps_arr, component_means[:, 0], label="v_x")
-        ax.plot(timestamps_arr, component_means[:, 1], label="v_y")
-        ax.plot(timestamps_arr, component_means[:, 2], label="v_z")
+        for dim_idx in range(component_means.shape[1]):
+            ax.plot(timestamps_arr, component_means[:, dim_idx], label=f"mean_v{dim_idx}")
         ax.set_ylabel("Mean velocity")
         ax.set_title(f"Component {component_idx}")
         ax.legend()
@@ -516,21 +663,12 @@ def plot_smoothed_component_mean_evolution(
     component_means = means_arr[:, component_index, :]
 
     fig, ax = plt.subplots(figsize=(8, 4))
-    ax.plot(
-        timestamps_arr,
-        _centered_rolling_mean(component_means[:, 0], window),
-        label="v_x",
-    )
-    ax.plot(
-        timestamps_arr,
-        _centered_rolling_mean(component_means[:, 1], window),
-        label="v_y",
-    )
-    ax.plot(
-        timestamps_arr,
-        _centered_rolling_mean(component_means[:, 2], window),
-        label="v_z",
-    )
+    for dim_idx in range(component_means.shape[1]):
+        ax.plot(
+            timestamps_arr,
+            _centered_rolling_mean(component_means[:, dim_idx], window),
+            label=f"mean_v{dim_idx}",
+        )
     ax.set_xlabel("Timestamp")
     ax.set_ylabel("Smoothed mean velocity (m/s)")
     ax.set_title(f"Smoothed Mean Velocity Evolution for Component {component_index} (window={window})")
@@ -637,6 +775,11 @@ def build_aligned_component_dataframe(
     The input arrays are assumed to follow the aligned-component convention
     used by this module: shape ``(n_times, n_components_max, ...)`` with
     NaN-padded rows marking component absence at a timestamp.
+
+    ``timestamp_idx`` is the canonical analysis index and should remain tied to
+    the original processed-data time axis. The optional ``timestamp`` column is
+    a display or external-label column and should not be treated as the primary
+    join key for macro-micro comparisons.
     """
     if weak_weight_threshold is not None and not 0.0 <= weak_weight_threshold <= 1.0:
         raise ValueError("weak_weight_threshold must be between 0 and 1 when provided.")
@@ -672,9 +815,9 @@ def build_aligned_component_dataframe(
     if weights_arr is not None:
         data["weight"] = weights_arr.reshape(-1)
         if weak_weight_threshold is not None:
-            weak_arr = np.full((n_times, n_components), np.nan, dtype=float)
+            weak_arr = np.full((n_times, n_components), pd.NA, dtype=object)
             valid_mask = presence_mask & np.isfinite(weights_arr)
-            weak_arr[valid_mask] = (weights_arr[valid_mask] < weak_weight_threshold).astype(float)
+            weak_arr[valid_mask] = weights_arr[valid_mask] < weak_weight_threshold
             data["is_weak"] = weak_arr.reshape(-1)
 
     if covariances_arr is not None:
@@ -707,6 +850,8 @@ def build_aligned_component_dataframe(
         data["macro_label"] = np.repeat(macro_labels_arr, n_components)
 
     component_df = pd.DataFrame(data)
+    if "is_weak" in component_df.columns:
+        component_df["is_weak"] = component_df["is_weak"].astype("boolean")
     component_df = component_df.sort_values(
         ["timestamp_idx", "aligned_component"],
         kind="stable",
@@ -793,9 +938,7 @@ def summarize_component_lifetimes(
 
         presence_row = presence_df[presence_df["aligned_component"] == component_idx].iloc[0]
         row["n_present"] = int(presence_row["n_present"])
-        row["presence_fraction"] = (
-            float(row["n_present"] / n_unique_timestamps) if n_unique_timestamps > 0 else np.nan
-        )
+        row["presence_fraction"] = float(presence_row["presence_fraction"])
         row["n_gaps_within_span"] = int(presence_row["n_gaps_within_span"])
 
         if row["n_present"] > 0:
@@ -854,6 +997,9 @@ def plot_component_presence(component_df: pd.DataFrame) -> tuple[Figure, Axes]:
         aspect="auto",
         interpolation="nearest",
         origin="lower",
+        cmap="Greys",
+        vmin=0.0,
+        vmax=1.0,
     )
     fig.colorbar(image, ax=ax, label="Presence")
     ax.set_xlabel("Timestamp index")
@@ -873,7 +1019,8 @@ def summarize_alignment_transitions(
 
     This is a lightweight diagnostic for detecting unstable component
     alignment across time by tracking births, deaths, and jumps in aligned
-    component properties from timestamp ``t`` to ``t + 1``.
+    component properties between consecutive observed ``timestamp_idx`` values
+    in the dataframe.
     """
     required_columns = {
         "timestamp_idx",
