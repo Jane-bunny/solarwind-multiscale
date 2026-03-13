@@ -22,8 +22,9 @@ Macro regime identification (HDBSCAN)
         ↓
 Micro particle modelling (GMM)
         ↓
+Kinetic diagnostics (PADs, anisotropy, instability plane)
+        ↓
 Regime dynamics discovery (SINDy)
-
 
 ### 3. Macro Regime Identification
 
@@ -226,6 +227,39 @@ dynamics → regime evolution (SINDy)
 
 The micro analysis provides a particle-level view of the plasma structure, enabling later dynamical modelling to examine how these populations evolve and interact over time.
 
+### 5. Plasma Kinetics
+
+#### Overview
+
+Beyond bulk plasma regimes and particle population modelling, the project also examines kinetic signatures of particle motion relative to the magnetic field. These diagnostics help interpret how particle distributions evolve within the large-scale plasma environment.
+
+Pitch-angle distributions (PADs) provide an energy-resolved view of particle velocities relative to the magnetic field direction. Combined with temperature and pressure anisotropy diagnostics, they offer insight into the kinetic structure of the solar wind plasma.
+
+#### Observed Kinetic Structure
+
+Energy-resolved PAD diagnostics reveal how particle motion changes over time relative to the magnetic field. In particular, the analysis highlights:
+- evolving pitch-angle structures at intermediate energy ranges
+- transitions between more perpendicular and more field-aligned particle motion
+- anisotropy variations associated with changes in plasma conditions
+
+Temperature and pressure anisotropy diagnostics further show that the plasma remains mostly near isotropic conditions while occasionally approaching known instability boundaries.
+
+#### Physical Interpretation
+
+The kinetic diagnostics suggest that particle motion evolves alongside the large-scale plasma environment. Periods of plasma regime transition are accompanied by changes in anisotropy and pitch-angle structure, consistent with magnetically mediated particle transport and wave–particle interactions.
+
+These observations are consistent with solar wind behaviour in which particle distributions evolve under the combined influence of expansion, compression, and magnetic-field-guided dynamics.
+
+#### Role in the Multiscale Pipeline
+
+The kinetic diagnostics provide a bridge between the micro and macro layers of the analysis:
+
+macro scale → plasma regimes (HDBSCAN)
+micro scale → particle populations (GMM)
+kinetic scale → pitch-angle and anisotropy diagnostics
+dynamics → regime evolution (SINDy)
+
+By examining particle motion relative to the magnetic field, this layer helps connect the statistical particle populations identified by the GMM model with the evolving plasma regimes detected at the macro scale.
 
 
 ### Reproducibility
