@@ -24,6 +24,16 @@ from solarwind.dynamics.regime_sindy import (
     summarize_regime_fit_results,
     summarize_regime_segments,
 )
+from solarwind.dynamics.regime_inspection import (
+    coefficient_support_mask,
+    pretty_print_segment_summary,
+    regime_support_frequency,
+    segment_summary_table,
+)
+from solarwind.dynamics.regime_plotting import (
+    plot_regime_segment_timeline,
+    plot_regime_support_heatmap,
+)
 
 __all__ = [
     "build_macro_state_thermo_magnetic",
@@ -44,4 +54,10 @@ __all__ = [
     "fit_sindy_by_regime",
     "summarize_regime_segments",
     "summarize_regime_fit_results",
+    "segment_summary_table",
+    "coefficient_support_mask",
+    "regime_support_frequency",
+    "pretty_print_segment_summary",
+    "plot_regime_segment_timeline",
+    "plot_regime_support_heatmap",
 ]
