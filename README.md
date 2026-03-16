@@ -29,16 +29,15 @@ Regime dynamics discovery (SINDy)
 ### 3. Macro Regime Identification
 
 #### Overview
-The macro modelling stage identifies dominant solar wind plasma regimes using an unsupervised clustering approach. Feature vectors describing plasma conditions were constructed from magnetic field, velocity, density, pressure, and derived thermodynamic quantities. These features capture the macroscopic state of the plasma environment.
+The macro modelling stage identifies dominant plasma regimes within the analyzed Solar Orbiter interval using an unsupervised clustering approach. Feature vectors describing plasma conditions were constructed from magnetic field, velocity, density, pressure, and derived thermodynamic quantities. These features capture the macroscopic plasma state at each timestep.
 
-Clustering was performed using HDBSCAN, which allows the identification of coherent regimes while leaving transitional states unlabeled as noise.
+Clustering was performed using HDBSCAN, which identifies coherent structure in feature space while leaving transitional samples unlabeled as noise.
 
 The resulting model identifies:
-
 - 2 dominant plasma regimes
 - transitional samples classified as noise (~16%)
 
-This structure suggests that the observed solar wind interval is composed of extended plasma states separated by transitional regions.
+This structure suggests that the observed interval is composed of extended, internally coherent plasma states separated by transitional regions rather than a single homogeneous flow.
 
 #### Observed Plasma Structure
 Multiple diagnostic visualizations were used to interpret the clusters:
@@ -53,52 +52,50 @@ These diagnostics show that the two clusters differ primarily in:
 - plasma pressure
 - plasma beta
 - normalized velocity structure
+- magnetic and thermodynamic balance
 
-The regimes also appear as temporally coherent intervals, suggesting the spacecraft passes through extended plasma regions rather than random fluctuations.
+The temporal label evolution shows that these regimes occur in coherent intervals, with noise points concentrated near boundaries and short mixed phases. This suggests that the spacecraft traverses structured plasma regions rather than observing random pointwise fluctuations.
 
 #### Physical Interpretation
-The identified regimes are consistent with two major classes of solar wind plasma conditions:
+The identified regimes are not interpreted here as a simple textbook separation between canonical slow and fast solar wind. Although large-scale solar wind is often described using that framework, the present interval spans a relatively narrow velocity range and instead appears to capture structured variability within a compressed and evolving flow region.
 
-Cluster     Characteristics	                    Possible Regime
-Cluster 0   higher density, higher plasma beta  slow solar wind
-Cluster 1   lower density, lower beta	        fast solar wind
+The cluster separation is more strongly associated with differences in, plasma density, plasma pressure, plasma beta, normalized velocity structure.
 
-Noise points occur mainly near regime boundaries and likely correspond to:
-- transitional plasma states
-- interaction regions between streams
-- mixed wind populations
+This suggests that the analyzed interval contains coherent plasma sub-regimes embedded within a transitional solar wind environment, rather than two fully distinct source populations.
 
-Magnetically Compressed Flow Interpretation
+One plausible interpretation is that the interval samples a **magnetically compressed interaction region** or related state transition, in which multiple plasma populations coexist and reorganize. Such behaviour can occur near stream interaction regions, sector-boundary-like reconfiguration, or other evolving heliospheric structures.
 
-Rather than representing purely distinct solar wind sources, the observed structure may reflect a magnetically compressed interaction region where multiple wind populations coexist.
+This interpretation is consistent with previous studies reporting:
 
-Such regions can occur near sector-reversal boundaries or stream interaction regions, where faster solar wind overtakes slower wind, producing layered plasma structures.
-
-This interpretation aligns with previous studies of Solar Orbiter observations that report:
 - reduced velocity–magnetic-field correlation during magnetic reconfiguration (D’Amicis et al., 2021)
 - compressed slow–fast wind transitions in evolving heliospheric flows (Alterman et al., 2025)
 - mixed-type solar wind populations in transitional regions (Camporeale et al., 2017)
 
+Accordingly, the two HDBSCAN clusters are best treated as **plasma sub-regimes within the analyzed interval**, while the noise points likely mark transitional or mixed states near regime boundaries.
+
 #### Interpretation Summary
 
-The clustering results suggest that the analyzed interval is not composed of strictly separated solar wind categories, but instead reflects a continuum of plasma states shaped by solar magnetic structure and heliospheric transport processes.
+The clustering results suggest that the analyzed interval is not best understood as a simple juxtaposition of textbook slow and fast solar wind. Instead, it appears to contain two coherent plasma sub-regimes embedded within a broader flow interval, separated by transitional states.
 
-The macro analysis therefore provides a data-driven description of the evolving plasma environment encountered by the spacecraft.
+The macro analysis therefore provides a data-driven description of structured plasma variability across the interval, capturing mesoscale organization in the spacecraft observations.
 
 #### Role in the Multiscale Pipeline
 
 The macro clustering stage provides the large-scale plasma context for the subsequent stages of the project:
 
 macro scale → plasma regimes (HDBSCAN)
-micro scale → particle distributions (GMM)
-dynamics → regime evolution (SINDy)
+micro scale → particle populations (GMM)
+kinetics    → pitch-angle structure (PAD analysis)
+dynamics    → regime-specific evolution (SINDy)
 
-Identifying these regimes allows later modelling steps to analyze plasma behaviour within physically consistent flow environments.
+Identifying these regimes allows later modelling steps to analyze particle structure and plasma evolution within more internally consistent flow environments.
 
 #### Example diagnostics:
 - PCA projection of clustered feature space
 - velocity vs density scatter
 - plasma beta vs velocity
+- temporal regime labels
+- standardized cluster feature profiles
 
 ### 4. Micro Population Structure (GMM)
 
