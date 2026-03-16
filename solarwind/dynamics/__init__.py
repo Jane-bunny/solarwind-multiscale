@@ -31,6 +31,7 @@ from solarwind.dynamics.regime_inspection import (
     segment_summary_table,
 )
 from solarwind.dynamics.regime_plotting import (
+    plot_regime_support_difference_heatmap,
     plot_regime_segment_timeline,
     plot_regime_support_heatmap,
 )
@@ -60,4 +61,5 @@ __all__ = [
     "pretty_print_segment_summary",
     "plot_regime_segment_timeline",
     "plot_regime_support_heatmap",
+    "plot_regime_support_difference_heatmap",
 ]

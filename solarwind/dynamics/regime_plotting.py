@@ -128,3 +128,88 @@ def plot_regime_support_heatmap(
     if created_fig:
         fig.tight_layout()
     return fig, ax
+
+
+def plot_regime_support_difference_heatmap(
+    frequency_result: dict[int, dict[str, Any]],
+    regime_a: int,
+    regime_b: int,
+    *,
+    ax: Axes | None = None,
+    title: str | None = None,
+    cmap: str = "coolwarm",
+) -> tuple[Figure, Axes]:
+    """
+    Plot support-frequency differences between two regimes.
+
+    Rows correspond to library terms and columns correspond to target state
+    equations. The plotted value is `frequency_a - frequency_b`.
+    """
+    if regime_a not in frequency_result:
+        raise ValueError(f"regime_a {regime_a} is not present in frequency_result.")
+    if regime_b not in frequency_result:
+        raise ValueError(f"regime_b {regime_b} is not present in frequency_result.")
+
+    entry_a = frequency_result[int(regime_a)]
+    entry_b = frequency_result[int(regime_b)]
+    frequency_a = np.asarray(entry_a["frequency"], dtype=float)
+    frequency_b = np.asarray(entry_b["frequency"], dtype=float)
+
+    if frequency_a.ndim != 2 or frequency_b.ndim != 2:
+        raise ValueError("frequency_result entries must contain 2D 'frequency' arrays.")
+    if frequency_a.shape != frequency_b.shape:
+        raise ValueError("The two regimes must have matching support-frequency shapes.")
+
+    feature_names_a = list(entry_a.get("feature_names", []))
+    feature_names_b = list(entry_b.get("feature_names", []))
+    state_names_a = list(entry_a.get("state_names", []))
+    state_names_b = list(entry_b.get("state_names", []))
+    if feature_names_a != feature_names_b:
+        raise ValueError("The two regimes must use the same library-term names.")
+    if state_names_a != state_names_b:
+        raise ValueError("The two regimes must use the same target-equation names.")
+
+    diff = frequency_a - frequency_b
+    max_abs = float(np.max(np.abs(diff))) if diff.size else 0.0
+    vlim = max_abs if max_abs > 0.0 else 1.0
+
+    created_fig = False
+    if ax is None:
+        fig, ax = plt.subplots(figsize=(8, 6))
+        created_fig = True
+    else:
+        fig = ax.figure
+
+    image = ax.imshow(
+        diff,
+        aspect="auto",
+        origin="lower",
+        cmap=cmap,
+        vmin=-vlim,
+        vmax=vlim,
+    )
+    ax.set_xlabel("Target equation")
+    ax.set_ylabel("Source variable")
+    ax.set_title(
+        title
+        or (
+            f"Coefficient support difference = frequency(Regime {int(regime_a)}) - "
+            f"frequency(Regime {int(regime_b)})"
+        )
+    )
+
+    if state_names_a:
+        ax.set_xticks(np.arange(len(state_names_a)))
+        ax.set_xticklabels(state_names_a, rotation=45, ha="right")
+    if feature_names_a:
+        ax.set_yticks(np.arange(len(feature_names_a)))
+        ax.set_yticklabels(feature_names_a)
+
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    colorbar = fig.colorbar(image, ax=ax)
+    colorbar.set_label("Support frequency difference")
+
+    if created_fig:
+        fig.tight_layout()
+    return fig, ax
