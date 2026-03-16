@@ -16,6 +16,14 @@ from solarwind.dynamics.equations import (
     format_equations_from_result,
     format_single_equation,
 )
+from solarwind.dynamics.regime_sindy import (
+    extract_state_segments,
+    find_regime_segments,
+    fit_sindy_by_regime,
+    fit_sindy_on_segment,
+    summarize_regime_fit_results,
+    summarize_regime_segments,
+)
 
 __all__ = [
     "build_macro_state_thermo_magnetic",
@@ -30,4 +38,10 @@ __all__ = [
     "format_equations",
     "format_equations_from_result",
     "count_active_terms",
+    "find_regime_segments",
+    "extract_state_segments",
+    "fit_sindy_on_segment",
+    "fit_sindy_by_regime",
+    "summarize_regime_segments",
+    "summarize_regime_fit_results",
 ]
