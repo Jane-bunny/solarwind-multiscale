@@ -2,22 +2,37 @@
 
 ### 1. Project Overview
 
-This repository reproduces and extends a master’s thesis investigation of solar wind plasma regimes using data-driven methods. The goal of the project is to understand how large-scale plasma environments, particle populations, and dynamical interactions organize within a single solar wind interval observed by Solar Orbiter.
+This repository reproduces and extends a master?s thesis investigation of solar wind plasma regimes using data-driven methods. The goal of the project is to understand how large-scale plasma environments, particle populations, kinetic structure, and dynamical interactions organize within a single solar wind interval observed by Solar Orbiter.
 
-Solar wind plasma exhibits complex variability shaped by solar magnetic activity, heliospheric transport, and interactions between different solar wind streams. Rather than assuming predefined categories of solar wind types, this project applies unsupervised learning to identify plasma regimes and plasma particle species directly from spacecraft observations.
+Solar wind plasma exhibits complex variability shaped by solar magnetic activity, heliospheric transport, and interactions between different solar wind streams. Rather than assuming predefined categories of solar wind types, this project builds a modular multiscale analysis pipeline that combines preprocessing of selected Solar Orbiter products, unsupervised macro-regime identification, micro-scale modelling of particle populations in velocity distribution functions, kinetic diagnostics relative to the magnetic field, and regime-aware dynamical discovery using SINDy.
 
-The analysis is built as a multiscale modelling pipeline consisting of three levels:
+The analysis is organized as a multiscale pipeline with the following connected layers:
 
+- Preprocessing: selection and alignment of the raw data products required by the stable analysis workflow
 - Macro scale: identification of macro-scale plasma regimes using feature-based clustering
-- Micro scale: modelling of particle velocity distribution functions to identify particle species
-- Dynamics: discovery of governing relationships describing regime evolution based on macro clusters
+- Micro scale: modelling of particle populations in velocity distribution functions using Gaussian mixture models
+- Kinetic scale: pitch-angle, anisotropy, and instability-plane diagnostics
+- Dynamics: discovery of regime-aware governing relationships for macro plasma evolution
+
+#### How to Read This Repository
+
+- For a quick understanding:
+  Read Sections 1 (Overview), 3 (Key Findings), and 8 (Conclusion)
+
+- For methodological details:
+  Read Sections 4–7
+
+- For reproducibility:
+  See Section 9
 
 ### 2. Pipeline Overview
 
 ```text
-Spacecraft plasma data 
+Raw Solar Orbiter data
         ↓
-Feature engineering
+Preprocessing and alignment
+        ↓
+Processed analysis dataset
         ↓
 Macro regime identification (HDBSCAN)
         ↓
@@ -44,7 +59,7 @@ Together these results suggest that the analyzed interval contains multiple cohe
 ### 4. Macro Regime Identification
 
 #### Overview
-The macro modelling stage identifies dominant plasma regimes within the analyzed Solar Orbiter interval using an unsupervised clustering approach. Feature vectors describing plasma conditions were constructed from magnetic field, velocity, density, pressure, and derived thermodynamic quantities. These features capture the macroscopic plasma state at each timestep.
+The macro modelling stage identifies the finer macro-scale plasma structure within the analyzed Solar Orbiter interval using an unsupervised clustering approach. Feature vectors describing plasma conditions were constructed from magnetic field, velocity, density, pressure, and derived thermodynamic quantities. These features capture the macroscopic plasma state at each timestep.
 
 Clustering was performed using HDBSCAN, which identifies coherent structure in feature space while leaving transitional samples unlabeled as noise.
 
@@ -52,7 +67,7 @@ The resulting model identifies:
 - 2 dominant plasma regimes
 - transitional samples classified as noise (~16%)
 
-This structure suggests that the observed interval is composed of extended, internally coherent plasma states separated by transitional regions rather than a single homogeneous flow.
+This structure suggests that the observed interval is composed of extended, internally coherent macro plasma states separated by transitional regions rather than a single homogeneous flow.
 
 #### Observed Plasma Structure
 Multiple diagnostic visualizations were used to interpret the clusters:
@@ -92,18 +107,18 @@ Accordingly, the two HDBSCAN clusters are best treated as **plasma sub-regimes w
 
 The clustering results suggest that the analyzed interval is not best understood as a simple juxtaposition of textbook slow and fast solar wind. Instead, it appears to contain two coherent plasma sub-regimes embedded within a broader flow interval, separated by transitional states.
 
-The macro analysis therefore provides a data-driven description of structured plasma variability across the interval, capturing mesoscale organization in the spacecraft observations.
+The macro analysis therefore provides a data-driven description of structured plasma variability across the interval, capturing mesoscale organization in the spacecraft observations and identifying the macro plasma states within which the later layers are interpreted.
 
 #### Role in the Multiscale Pipeline
 
-The macro clustering stage provides the large-scale plasma context for the subsequent stages of the project:
+The macro clustering stage identifies the macro plasma states that structure the subsequent stages of the project:
 
 - macro scale → plasma regimes (HDBSCAN)
 - micro scale → particle populations (GMM)
 - kinetics    → pitch-angle structure (PAD analysis)
 - dynamics    → regime-specific evolution (SINDy)
 
-Identifying these regimes allows later modelling steps to analyze particle structure and plasma evolution within more internally consistent flow environments.
+Identifying these regimes allows later modelling steps to analyze particle structure, kinetic signatures, and plasma evolution within more internally consistent plasma states.
 
 #### Example diagnostics:
 - PCA projection of clustered feature space
@@ -148,9 +163,7 @@ Before the major transition, it maintains a relatively stable weight around ~0.3
 
 However, after the transition near timestamp ~720, its population drops significantly and remains weak for the remainder of the interval.
 
-This behaviour suggests that this population is associated primarily with the slow-wind dominated regime identified in the macro clustering stage.
-
-Rather than driving dynamical changes, this population appears to represent a background flow component that weakens when the plasma environment shifts to faster flow conditions.
+This behaviour suggests that this population is associated primarily with the denser pre-transition macro state identified in the clustering stage, acting as a background flow component that weakens as the large-scale plasma state changes.
 
 ##### Component 1 — Intermediate Population
 
@@ -158,9 +171,7 @@ Component 1 exhibits intermediate velocities and maintains a moderate mixture we
 
 Its population decreases sharply during the regime transition, indicating sensitivity to changing plasma conditions.
 
-This behaviour suggests that Component 1 represents a transitional particle population, responsive to changes in the large-scale plasma state but not dominating the energetic dynamics of the system.
-
-Such populations may represent particles partially coupled to evolving magnetic structures or thermal gradients within the flow.
+This behaviour suggests that Component 1 represents a transitional particle population, responsive to changes in the large-scale plasma state without dominating the energetic dynamics of the system.
 
 ##### Component 2 — Fast Population
 
@@ -168,9 +179,7 @@ Component 2 is initially a minor population but becomes significantly more promi
 
 Following the transition, both its mixture weight and velocity magnitude increase noticeably, suggesting a shift toward a faster-moving plasma population.
 
-This behaviour aligns well with the macro regime change toward lower density and higher velocity plasma conditions, which are characteristic of fast solar wind streams.
-
-Component 2 therefore appears to represent a fast-moving particle population associated with the post-transition regime.
+This behaviour aligns well with the macro regime change toward lower density and higher velocity plasma conditions. Component 2 therefore appears to represent a fast-moving particle population associated with the post-transition macro state.
 
 ##### Component 3 — Persistent Energetic Population
 
@@ -180,7 +189,7 @@ Its velocity magnitude is consistently among the highest across the four compone
 
 Unlike Components 0 and 1, it does not collapse during the regime transition, suggesting that this population remains active across both plasma regimes.
 
-This persistence suggests that Component 3 represents a high-energy particle population that contributes to energy transport throughout the interval.
+This persistence suggests that Component 3 represents a high-energy particle population that contributes to energy transport throughout the interval, remaining active across both macro states.
 
 #### Regime Transition
 
@@ -215,7 +224,7 @@ After the transition:
 
 This correspondence suggests that particle populations reorganize in response to changes in the large-scale plasma environment.
 
-The macro clustering therefore provides the environmental context, while the micro analysis reveals how the underlying particle populations evolve within those environments.
+The macro clustering therefore provides the plasma-state context, while the micro analysis reveals how the underlying particle populations reorganize within those states.
 
 #### Physical Interpretation
 
@@ -227,7 +236,7 @@ Such regions are known to produce:
 - redistribution of particle populations
 - magnetic structure reconfiguration
 
-The micro population shifts observed here therefore appear to reflect particle-level responses to large-scale solar wind dynamics.
+The micro population shifts observed here therefore appear to reflect particle-level responses to changes in the macro plasma state identified earlier in the pipeline.
 
 #### Role in the Multiscale Pipeline
 
@@ -237,13 +246,13 @@ Together with the macro clustering results, the micro modelling stage forms the 
 - micro scale → particle populations (GMM)
 - dynamics → regime evolution (SINDy)
 
-The micro analysis provides a particle-level view of the plasma structure, enabling later dynamical modelling to examine how these populations evolve and interact over time.
+The micro analysis provides a particle-level view of the plasma structure, showing how macro plasma-state transitions reorganize the underlying populations and preparing the link to the kinetic and dynamical layers.
 
 ### 6. Plasma Kinetics
 
 #### Overview
 
-Beyond bulk plasma regimes and particle population modelling, the project also examines kinetic signatures of particle motion relative to the magnetic field. These diagnostics help interpret how particle distributions evolve within the large-scale plasma environment.
+Beyond bulk plasma regimes and particle population modelling, the project also examines kinetic signatures of particle motion relative to the magnetic field. These diagnostics provide the physics-informed bridge between the macro plasma states and the evolving particle populations.
 
 Pitch-angle distributions (PADs) provide an energy-resolved view of particle velocities relative to the magnetic field direction. Combined with temperature and pressure anisotropy diagnostics, they offer insight into the kinetic structure of the solar wind plasma.
 
@@ -271,13 +280,13 @@ The kinetic diagnostics provide a bridge between the micro and macro layers of t
 - kinetic scale → pitch-angle and anisotropy diagnostics
 - dynamics → regime evolution (SINDy)
 
-By examining particle motion relative to the magnetic field, this layer helps connect the statistical particle populations identified by the GMM model with the evolving plasma regimes detected at the macro scale.
+By examining particle motion relative to the magnetic field, this layer helps connect the statistical particle populations identified by the GMM model with the macro plasma states detected at the larger scale.
 
 ### 7. Regime Dynamics Discovery (SINDy)
 
 #### Overview
 
-The final stage of the multiscale pipeline investigates how plasma variables evolve dynamically within the regimes identified by the macro clustering stage.
+The final stage of the multiscale pipeline investigates how plasma variables evolve dynamically within the regimes identified by the macro clustering stage. In other words, it asks whether the macro plasma states differ not only in their properties, but also in how those properties evolve.
 
 To explore these relationships, the project applies Sparse Identification of Nonlinear Dynamics (SINDy). This method seeks to discover compact dynamical systems that describe the temporal evolution of observed variables directly from data.
 
@@ -359,7 +368,7 @@ In particular, the analysis shows:
 
 #### Physical Interpretation
 
-The dynamical analysis supports the interpretation developed in the macro and micro stages of the pipeline.
+The dynamical analysis supports and extends the interpretation developed in the macro and micro stages of the pipeline.
 
 Rather than representing two completely distinct solar wind source populations, the analyzed interval appears to contain two coherent plasma sub-regimes embedded within a compressed and evolving solar wind stream.
 
@@ -381,13 +390,13 @@ The dynamics stage completes the multiscale modelling pipeline:
 - kinetic scale → pitch-angle and anisotropy diagnostics
 - dynamics → regime-specific evolution (SINDy)
 
-While the macro clustering identifies coherent plasma states and the micro modelling reveals the underlying particle populations, the SINDy analysis provides a complementary view by uncovering how the plasma variables interact and evolve within those states.
+While the macro clustering identifies coherent plasma states and the micro modelling reveals the underlying particle populations, the SINDy analysis closes the multiscale loop by uncovering how the plasma variables interact and evolve within those states.
 
 ### 8. Short Conclusion
 
-Together, these layers provide a coherent multiscale picture of the solar wind interval observed by the spacecraft. The macro clustering identifies structured plasma environments, the micro modelling reveals how particle populations reorganize within those environments, the kinetic diagnostics characterize particle motion relative to the magnetic field, and the SINDy analysis exposes the dynamical relationships governing plasma evolution.
+Together, these layers provide a coherent multiscale picture of the solar wind interval observed by the spacecraft. The macro clustering identifies structured macro plasma states, the micro modelling shows how particle populations reorganize within those states, the kinetic diagnostics characterize particle motion relative to the magnetic field, and the SINDy analysis reveals how the plasma evolves dynamically within each regime.
 
-This combination of statistical learning and plasma physics diagnostics demonstrates how data-driven methods can uncover physically meaningful structure in complex heliospheric plasma systems.
+Taken together, the project demonstrates a connected, physics-informed interpretation of the interval rather than a set of isolated machine-learning results. It suggests that the observed data contain internally structured and dynamically distinct plasma sub-regimes embedded within a broader evolving solar wind flow, illustrating how data-driven methods and plasma diagnostics can be combined to uncover physically meaningful structure in heliospheric systems.
 
 ### 9. Reproducibility
 
@@ -406,6 +415,8 @@ Run the setup script:
 powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 ```
 
+This is the recommended setup path for normal project use.
+
 #### Activate the Environment
 
 ```powershell
@@ -417,6 +428,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 ```bash
 python -m jupyter notebook
 ```
+
+Most downstream notebooks start from the processed HDF5 dataset. The raw-to-processed preprocessing layer is available when the processed dataset needs to be rebuilt from the selected CDF inputs.
 
 #### Project Configuration
 
@@ -460,6 +473,8 @@ The environment can be reproduced using:
 ```bash
 pip install -r requirements-lock.txt
 ```
+
+This lockfile-based installation is intended as a reproducibility fallback when the setup script is not used.
 
 The current downstream research modules operate on a processed subset of the Solar Orbiter data rather than the full raw archive. This stable processed-data path retains only the raw products required by the active module pipeline: VDF, energy flux, ground moments, and magnetic burst data. Additional raw products explored during the thesis remain outside the current package-level workflow.
 
