@@ -52,6 +52,8 @@ def plot_regime_segment_timeline(
     plotted_labels: set[int] = set()
     for regime_label, segments in accepted_segments_by_regime.items():
         for start, end in segments:
+            if not (0 <= int(start) < int(end) <= labels_arr.shape[0]):
+                raise ValueError("Accepted segment bounds must lie within the label series.")
             label = None
             if int(regime_label) not in plotted_labels:
                 label = f"Accepted regime {int(regime_label)} segment"
@@ -98,6 +100,8 @@ def plot_regime_support_heatmap(
     frequency = np.asarray(regime_entry["frequency"], dtype=float)
     if frequency.ndim != 2:
         raise ValueError("frequency_result entries must contain a 2D 'frequency' array.")
+    if frequency.size == 0:
+        raise ValueError(f"Regime {int(regime_label)} has an empty support-frequency matrix.")
 
     created_fig = False
     if ax is None:
@@ -159,6 +163,8 @@ def plot_regime_support_difference_heatmap(
         raise ValueError("frequency_result entries must contain 2D 'frequency' arrays.")
     if frequency_a.shape != frequency_b.shape:
         raise ValueError("The two regimes must have matching support-frequency shapes.")
+    if frequency_a.size == 0:
+        raise ValueError("Support-frequency matrices must be non-empty.")
 
     feature_names_a = list(entry_a.get("feature_names", []))
     feature_names_b = list(entry_b.get("feature_names", []))

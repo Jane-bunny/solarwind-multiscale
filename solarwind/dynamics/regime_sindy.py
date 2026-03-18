@@ -185,6 +185,11 @@ def fit_sindy_by_regime(
         min_length=min_segment_length,
         noise_label=noise_label,
     )
+    if not segments_by_regime:
+        raise ValueError(
+            "No accepted regime segments were found. "
+            "Check labels, ignore_noise, min_segment_length, and derivative settings."
+        )
 
     results: RegimeSINDyResult = {}
     for regime_label, segments in segments_by_regime.items():
@@ -224,6 +229,7 @@ def fit_sindy_by_regime(
                     "library_size": int(model.Theta.shape[1]),
                     "model": model,
                     "Xi": model.Xi,
+                    "state_names": list(model.state_names),
                     "feature_names": list(model.state_names),
                     "active_terms_per_equation": active_counts,
                     "mean_active_terms": float(np.mean(active_counts)),

@@ -478,6 +478,8 @@ This lockfile-based installation is intended as a reproducibility fallback when 
 
 The current downstream research modules operate on a processed subset of the Solar Orbiter data rather than the full raw archive. This stable processed-data path retains only the raw products required by the active module pipeline: VDF, energy flux, ground moments, and magnetic burst data. Additional raw products explored during the thesis remain outside the current package-level workflow.
 
+The preprocessing module provides the necessary logic to reconstruct this processed dataset from the required raw inputs.
+
 ### 10. Repository Structure
 
 ```text

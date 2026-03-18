@@ -446,9 +446,12 @@ def _slot_permutation_with_missing(
 
     if prev_idx.size > 0:
         matched_curr_local = _component_permutation(prev_means[prev_idx], curr_means[curr_idx])
-        matched_curr = curr_idx[matched_curr_local]
-        permutation[prev_idx] = matched_curr
-        assigned_curr.update(int(idx) for idx in matched_curr)
+        valid_prev_mask = matched_curr_local >= 0
+        if np.any(valid_prev_mask):
+            matched_prev = prev_idx[valid_prev_mask]
+            matched_curr = curr_idx[matched_curr_local[valid_prev_mask]]
+            permutation[matched_prev] = matched_curr
+            assigned_curr.update(int(idx) for idx in matched_curr)
 
     remaining_curr = [int(idx) for idx in curr_idx if int(idx) not in assigned_curr]
     remaining_slots = [idx for idx in range(n_components) if permutation[idx] == -1]

@@ -23,6 +23,9 @@ def segment_summary_table(results: RegimeSINDyResult) -> pd.DataFrame:
 
     The coefficient matrix convention is `Xi.shape == (n_library_terms, n_states)`.
     """
+    if not results:
+        raise ValueError("results must contain at least one accepted regime segment.")
+
     rows: list[dict[str, Any]] = []
     for regime_label, entry in _iter_regime_entries(results):
         Xi = np.asarray(entry["Xi"], dtype=float)
@@ -76,24 +79,23 @@ def regime_support_frequency(
     """
     if atol < 0:
         raise ValueError("atol must be non-negative.")
+    if not results:
+        raise ValueError("results must contain at least one accepted regime segment.")
 
     frequency_by_regime: dict[int, dict[str, Any]] = {}
     for regime_label, entries in results.items():
         if not entries:
-            frequency_by_regime[int(regime_label)] = {
-                "frequency": np.empty((0, 0), dtype=float),
-                "feature_names": [],
-                "state_names": [],
-                "n_segments": 0,
-            }
-            continue
+            raise ValueError(
+                f"Regime {int(regime_label)} contains no accepted segments; "
+                "support frequencies cannot be computed."
+            )
 
         first_entry = entries[0]
         Xi0 = np.asarray(first_entry["Xi"], dtype=float)
         if Xi0.ndim != 2:
             raise ValueError("Each result entry must contain a 2D Xi coefficient matrix.")
 
-        state_names = list(first_entry["feature_names"])
+        state_names = list(first_entry.get("state_names", first_entry.get("feature_names", [])))
         model = first_entry.get("model")
         if model is not None and hasattr(model, "library_names"):
             library_names = list(model.library_names)
