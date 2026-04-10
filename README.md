@@ -2,7 +2,7 @@
 
 ### 1. Project Overview
 
-This repository reproduces and extends a master?s thesis investigation of solar wind plasma regimes using data-driven methods. The goal of the project is to understand how large-scale plasma environments, particle populations, kinetic structure, and dynamical interactions organize within a single solar wind interval observed by Solar Orbiter.
+This repository reproduces and extends a master's thesis investigation of solar wind plasma regimes using data-driven methods. The goal of the project is to understand how large-scale plasma environments, particle populations, kinetic structure, and dynamical interactions organize within a single solar wind interval observed by Solar Orbiter.
 
 Solar wind plasma exhibits complex variability shaped by solar magnetic activity, heliospheric transport, and interactions between different solar wind streams. Rather than assuming predefined categories of solar wind types, this project builds a modular multiscale analysis pipeline that combines preprocessing of selected Solar Orbiter products, unsupervised macro-regime identification, micro-scale modelling of particle populations in velocity distribution functions, kinetic diagnostics relative to the magnetic field, and regime-aware dynamical discovery using SINDy.
 
